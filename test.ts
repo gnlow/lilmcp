@@ -9,6 +9,11 @@ class Test extends Server {
     async greet({ name }: { name: string }) {
         return `Hello, ${name}`
     }
+    
+    @tool("roll d6 dice", z.object({ }))
+    async d6() {
+        return ""+~~(1+Math.random()*6)
+    }
 }
 
 export default new Test
