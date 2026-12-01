@@ -7,8 +7,8 @@ import {
 export const tool =
 <S extends StandardSchemaWithJSON>(desc: string, schema: S) =>
 <R>(
-    value: (this: Server, arg: StandardSchemaWithJSON.InferInput<S>) => R,
-    ctx: ClassMethodDecoratorContext<Server, (this: Server, arg: StandardSchemaWithJSON.InferInput<S>) => R>,
+    value: (this: Server, arg: StandardSchemaWithJSON.InferInput<S>) => Promise<R>,
+    ctx: ClassMethodDecoratorContext<Server, (this: Server, arg: StandardSchemaWithJSON.InferInput<S>) => Promise<R>>,
 ) => {
     ctx.addInitializer(function (this: Server) {
         this.tools.push({
@@ -28,7 +28,7 @@ export abstract class Server {
         name: string,
         desc: string,
         schema: StandardSchemaWithJSON,
-        func: <S extends StandardSchemaWithJSON>(arg: StandardSchemaWithJSON.InferInput<S>) => any,
+        func: <S extends StandardSchemaWithJSON>(arg: StandardSchemaWithJSON.InferInput<S>) => Promise<any>,
     } []
     
     async fetch(req: Request) {
@@ -44,7 +44,18 @@ export abstract class Server {
                     description: tool.desc,
                     inputSchema: tool.schema,
                 },
-                tool.func,
+                arg =>
+                    tool.func(arg).then(res => {
+                        if (typeof res == "string")
+                            return { content: [{ type: "text", text: res }] }
+                        if (typeof res == "object")
+                            return {
+                                content: [{ type: "text", text: JSON.stringify(res) }],
+                                structuredContent: res,
+                            }
+                        throw new Error("unknown return type")
+                    })
+                ,
             )
         })
         
