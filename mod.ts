@@ -6,9 +6,9 @@ import {
 
 export const tool =
 <S extends StandardSchemaWithJSON>(desc: string, schema: S) =>
-<Args extends unknown[], R>(
-    value: (this: Server, ...args: Args) => R,
-    ctx: ClassMethodDecoratorContext<Server, (this: Server, ...args: Args) => R>,
+<R>(
+    value: (this: Server, arg: StandardSchemaWithJSON.InferInput<S>) => R,
+    ctx: ClassMethodDecoratorContext<Server, (this: Server, arg: StandardSchemaWithJSON.InferInput<S>) => R>,
 ) => {
     ctx.addInitializer(function (this: Server) {
         this.tools.push({
@@ -28,7 +28,7 @@ export abstract class Server {
         name: string,
         desc: string,
         schema: StandardSchemaWithJSON,
-        func: (...args: any) => any,
+        func: <S extends StandardSchemaWithJSON>(arg: StandardSchemaWithJSON.InferInput<S>) => any,
     } []
     
     async fetch(req: Request) {
