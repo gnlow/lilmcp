@@ -11,6 +11,4 @@ class Test extends Server {
     }
 }
 
-const app = new Test()
-
-export default { fetch(req: Request) { return app.fetch(req) } }
+export default new Test

@@ -31,7 +31,7 @@ export abstract class Server {
         func: <S extends StandardSchemaWithJSON>(arg: StandardSchemaWithJSON.InferInput<S>) => Promise<any>,
     } []
     
-    async fetch(req: Request) {
+    fetch = async (req: Request) => {
         const server = new McpServer({
             name: this.name,
             version: this.version,
