@@ -40,7 +40,9 @@ export abstract class Server {
     
     sessions = new Map<string, Session>
     
-    makeMcpServer() {
+    sessionId!: string
+    
+    makeMcpServer(sessionId: string) {
         const server = new McpServer({
             name: this.name,
             version: this.version,
@@ -54,7 +56,7 @@ export abstract class Server {
                     inputSchema: tool.schema,
                 },
                 arg =>
-                    tool.func(arg).then(res => {
+                    tool.func.call(Object.assign(this, { sessionId }), arg).then(res => {
                         if (typeof res == "string")
                             return { content: [{ type: "text", text: res }] }
                         if (typeof res == "object")
@@ -70,36 +72,36 @@ export abstract class Server {
         
         return server
     }
+    async makeSession() {
+        const id = v7.generate()
+        const server = this.makeMcpServer(id)
+        const transport = new HttpTransport({
+            sessionIdGenerator: () => id,
+            onsessioninitialized: () => {
+                this.sessions.set(id, { server, transport })
+                console.log(`lilmcp - '${this.name}': Session '${id}' initialized`)
+            },
+        })
+        transport.onclose = () => {
+            this.sessions.delete(id)
+        }
+
+        await server.connect(transport)
+        return { server, transport }
+    }
     
     fetch = async (req: Request) => {
-        
         const sessionId = req.headers.get("mcp-session-id")
         
-        let session: Session
         if (sessionId) {
-            if (this.sessions.has(sessionId)) {
-                session = this.sessions.get(sessionId)!
-            } else {
+            const session = this.sessions.get(sessionId)
+            if (!session) {
                 console.log(`lilmcp - '${this.name}': Session '${sessionId}' not found`)
-                return new Response("Not Found", {
-                    status: 404,
-                })
+                return new Response("Session Not Found", { status: 404 })
             }
-        } else {
-            const server = this.makeMcpServer()
-            let transport: HttpTransport
-            transport = new HttpTransport({
-                sessionIdGenerator: () => v7.generate(),
-                onsessioninitialized: id => {
-                    this.sessions.set(id, session)
-                    console.log(`lilmcp - '${this.name}': Session '${id}' initialized`)
-                },
-            })
-            session = { server, transport }
-            
-            await server.connect(transport!)
+            return session.transport.handleRequest(req)
         }
-    
+        const session = await this.makeSession()
         return session.transport.handleRequest(req)
     }
 }

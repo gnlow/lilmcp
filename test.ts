@@ -6,7 +6,7 @@ class Test extends Server {
     
     @tool("greet", z.object({ name: z.string() }))
     async greet({ name }: { name: string }) {
-        return `Hello, ${name}`
+        return `Hello, ${name}. Session: '${this.sessionId}'`
     }
     
     @tool("roll d6 dice", z.object({ }))
