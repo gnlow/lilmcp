@@ -21,7 +21,7 @@ export const tool =
 }
 
 export abstract class Server {
-    abstract name: string
+    name = this.constructor.name
     abstract version: string
     
     tools = [] as {

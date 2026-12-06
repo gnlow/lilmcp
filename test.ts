@@ -1,8 +1,7 @@
 import { Server, tool } from "./mod.ts"
 import * as z from "https://esm.sh/zod@4.6.7"
 
-export default new class Test extends Server {
-    name = "test"
+class Test extends Server {
     version = "0.1.0"
     
     @tool("greet", z.object({ name: z.string() }))
@@ -15,3 +14,8 @@ export default new class Test extends Server {
         return ""+~~(1+Math.random()*6)
     }
 }
+
+const server = new Test
+console.log(server)
+
+export default server
