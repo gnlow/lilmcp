@@ -6,6 +6,11 @@ import {
 
 import { v7 } from "https://esm.sh/jsr/@std/uuid@1.1.2"
 
+type Session = {
+    server: McpServer
+    transport: HttpTransport
+}
+
 export const tool =
 <S extends StandardSchemaWithJSON>(desc: string, schema: S) =>
 <R>(
@@ -33,9 +38,9 @@ export abstract class Server {
         func: <S extends StandardSchemaWithJSON>(arg: StandardSchemaWithJSON.InferInput<S>) => Promise<any>,
     } []
     
-    transports = new Map<string, HttpTransport>
+    sessions = new Map<string, Session>
     
-    fetch = async (req: Request) => {
+    makeMcpServer() {
         const server = new McpServer({
             name: this.name,
             version: this.version,
@@ -63,31 +68,38 @@ export abstract class Server {
             )
         })
         
+        return server
+    }
+    
+    fetch = async (req: Request) => {
+        
         const sessionId = req.headers.get("mcp-session-id")
         
-        let transport: HttpTransport | undefined
+        let session: Session
         if (sessionId) {
-            transport = this.transports.get(sessionId)
-            
-            if (!transport) {
-                console.log(this.transports)
+            if (this.sessions.has(sessionId)) {
+                session = this.sessions.get(sessionId)!
+            } else {
                 console.log(`lilmcp - '${this.name}': Session '${sessionId}' not found`)
                 return new Response("Not Found", {
                     status: 404,
                 })
             }
         } else {
+            const server = this.makeMcpServer()
+            let transport: HttpTransport
             transport = new HttpTransport({
                 sessionIdGenerator: () => v7.generate(),
                 onsessioninitialized: id => {
-                    this.transports.set(id, transport!)
+                    this.sessions.set(id, session)
                     console.log(`lilmcp - '${this.name}': Session '${id}' initialized`)
                 },
             })
+            session = { server, transport }
             
             await server.connect(transport!)
         }
     
-        return transport!.handleRequest(req)
+        return session.transport.handleRequest(req)
     }
 }
