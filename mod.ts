@@ -4,6 +4,8 @@ import {
     StandardSchemaWithJSON,
 } from "npm:@modelcontextprotocol/server@2.4.0"
 
+import { v7 } from "https://esm.sh/jsr/@std/uuid@1.1.2"
+
 export const tool =
 <S extends StandardSchemaWithJSON>(desc: string, schema: S) =>
 <R>(
@@ -30,6 +32,8 @@ export abstract class Server {
         schema: StandardSchemaWithJSON,
         func: <S extends StandardSchemaWithJSON>(arg: StandardSchemaWithJSON.InferInput<S>) => Promise<any>,
     } []
+    
+    transports = new Map<string, HttpTransport>
     
     fetch = async (req: Request) => {
         const server = new McpServer({
@@ -59,8 +63,31 @@ export abstract class Server {
             )
         })
         
-        const transport = new HttpTransport({ sessionIdGenerator: undefined })
-        await server.connect(transport)
-        return transport.handleRequest(req)
+        const sessionId = req.headers.get("mcp-session-id")
+        
+        let transport: HttpTransport | undefined
+        if (sessionId) {
+            transport = this.transports.get(sessionId)
+            
+            if (!transport) {
+                console.log(this.transports)
+                console.log(`lilmcp - '${this.name}': Session '${sessionId}' not found`)
+                return new Response("Not Found", {
+                    status: 404,
+                })
+            }
+        } else {
+            transport = new HttpTransport({
+                sessionIdGenerator: () => v7.generate(),
+                onsessioninitialized: id => {
+                    this.transports.set(id, transport!)
+                    console.log(`lilmcp - '${this.name}': Session '${id}' initialized`)
+                },
+            })
+            
+            await server.connect(transport!)
+        }
+    
+        return transport!.handleRequest(req)
     }
 }

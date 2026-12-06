@@ -16,6 +16,5 @@ class Test extends Server {
 }
 
 const server = new Test
-console.log(server)
 
 export default server
